@@ -42,7 +42,7 @@
             while ([Console]::KeyAvailable) {
                 $oKey = [Console]::ReadKey($true)
                 if ($oKey.Key -eq [ConsoleKey]::Oem6 -and ($oKey.Modifiers -band [ConsoleModifiers]::Control) -or $oKey.KeyChar -eq [char]29) { return }
-                Send-SshChannelData $Session $oChannel (ConvertTo-SshTerminalInput -Key $oKey -Encoding $Session.Encoding)
+                Send-SshChannelData $Session $oChannel (ConvertTo-ShellTerminalInput -Key $oKey -Encoding $Session.Encoding)
             }
             $null = Invoke-SshPump $Session 20 { $oChannel.Output.Length -gt 0 -or $oChannel.ErrorOutput.Length -gt 0 -or $oChannel.Closed }
             $aBytes = Join-CryptoBytes (Read-SshChannelBuffer $oChannel) (Read-SshChannelBuffer $oChannel -ErrorStream)

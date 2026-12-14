@@ -5,11 +5,11 @@ SSH-2 client written in PowerShell (and SSH-1 for old equipment, with `-AllowSsh
 ## Requirements
 
 - Windows PowerShell 5.1 or PowerShell 7+
-- [PSSomeCryptoThings](../PSSomeCryptoThings) (cryptography): imported automatically from the sibling `PSSomeCryptoThings` folder, or from `PSModulePath`
+- [PSSomeCryptoThings](../PSSomeCryptoThings) (cryptography) and [PSSomeShellThings](../PSSomeShellThings) (interactive shells): imported automatically from the sibling folders, or from `PSModulePath`
 
 ## Installation
 
-Import the module from the `UDF` directory (PSSomeCryptoThings is loaded with it):
+Import the module from the `UDF` directory (PSSomeCryptoThings and PSSomeShellThings are loaded with it):
 
 ```powershell
 Import-Module "S:\Scripts\PowerShell\UDF\PSSomeSshThings"
@@ -32,10 +32,10 @@ Invoke-SshCommand $s "sort | uniq -c" -StandardInput "b", "a", "b" -OutputOnly
 # Network equipment: interactive shell with prompt detection
 $sw = New-SshSession sw-core-01 -Credential $cred -AllowLegacyAlgorithms
 $sh = New-SshShell $sw -Prompt '[\w\-\.\(\)]+[>#]\s*$'
-Invoke-SshShellCommand $sh "show version"
-Send-SshShell $sh "copy running-config startup-config"
-$r = Wait-SshShell $sh ([ordered]@{ Confirm = '\[confirm\]|\?\s*$'; Prompt = '#\s*$' }) -Response @{ Confirm = "" }
-Close-SshShell $sh
+Invoke-ShellCommand $sh "show version"
+Send-ShellText $sh "copy running-config startup-config"
+$r = Wait-ShellPattern $sh ([ordered]@{ Confirm = '\[confirm\]|\?\s*$'; Prompt = '#\s*$' }) -Response @{ Confirm = "" }
+Close-Shell $sh
 
 # Interactive terminal in the console (Ctrl+] to leave)
 Enter-SshSession $s
@@ -85,7 +85,7 @@ Some old switches speak only SSH-1 (version `SSH-1.5` or `SSH-1.3`). The protoco
 ```powershell
 $s = New-SshSession old-switch -Credential $cred -AllowSsh1
 $sh = New-SshShell $s -Prompt '[\w\-\.\(\)]+[>#]\s*$'
-Invoke-SshShellCommand $sh "show running-config"
+Invoke-ShellCommand $sh "show running-config"
 Remove-SshSession $s
 ```
 
@@ -143,19 +143,16 @@ The packet path uses .NET calls directly (no helper function per packet); AES-CT
 |---|---|
 | `Invoke-SshCommand` | Runs commands on the server ("exec" channel) and returns their output and exit status |
 
-### Shell (7 public)
+### Shell (2 public)
 
 | Function | Description |
 |---|---|
 | `New-SshShell` | Opens an interactive shell with a pseudo-terminal, the way network equipment expects it |
-| `Invoke-SshShellCommand` | Runs a command in a shell and returns its output, without the echoed command and the prompt |
-| `Send-SshShell` | Sends text to a shell, followed by the line ending of the shell |
-| `Read-SshShell` | Reads the output of a shell: until a pattern appears, or until it stays silent |
-| `Wait-SshShell` | Waits for one of several patterns, answering some of them on the way (like expect) |
-| `Close-SshShell` | Closes a shell opened with `New-SshShell` |
 | `Enter-SshSession` | Opens an interactive terminal on the server in the current console (Ctrl+] to leave) |
 
-Pagers (`--More--`, `Press any key to continue`...) are answered automatically, and the escape sequences of the terminal are removed from the output (including the cursor moves of Windows ConPTY).
+The shell returned by `New-SshShell` is driven with the cmdlets of [PSSomeShellThings](../PSSomeShellThings), the same ones as a Telnet session of [PSSomeTelnetThings](../PSSomeTelnetThings): `Invoke-ShellCommand`, `Send-ShellText`, `Read-ShellText`, `Wait-ShellPattern`, `Close-Shell`. Pagers (`--More--`, `Press any key to continue`...) are answered automatically, and the escape sequences of the terminal are removed from the output (including the cursor moves of Windows ConPTY).
+
+The former names `Invoke-SshShellCommand`, `Send-SshShell`, `Read-SshShell`, `Wait-SshShell` and `Close-SshShell` remain as aliases.
 
 ### Scp (2 public)
 
@@ -212,7 +209,7 @@ The protocol layers are split into small internal functions (exported, but not m
 | `Keys` (3) | OpenSSH and PuTTY key readers, key object |
 | `HostKey` (2) | Host key check, known_hosts pattern matching |
 | `Session` (4) | Options, session state, transport closing |
-| `Scp` (6), `Sftp` (25), `Shell` (3) | Protocol details of SCP, SFTP and terminal handling |
+| `Scp` (6), `Sftp` (25), `Shell` (1) | Protocol details of SCP and SFTP; `New-SshShellTransport` connects an SSH channel to PSSomeShellThings |
 | `Ssh1` (13) | SSH-1 protocol: packets with CRC-32, 3des, RSA session key exchange, password authentication, session messages |
 | `Module` (1) | `Initialize-SshModuleState`: client version and algorithm tables |
 

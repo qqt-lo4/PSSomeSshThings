@@ -1,8 +1,10 @@
-﻿# The SSH client relies on PSSomeCryptoThings (sibling module folder or PSModulePath)
-if (-not (Get-Command Get-CryptoHash -ErrorAction SilentlyContinue)) {
-    $sCryptoModule = Join-Path (Split-Path $PSScriptRoot) 'PSSomeCryptoThings\PSSomeCryptoThings.psd1'
-    if (Test-Path $sCryptoModule) { Import-Module $sCryptoModule -Global -ErrorAction Stop }
-    else { Import-Module PSSomeCryptoThings -Global -ErrorAction Stop }
+﻿# The SSH client relies on PSSomeCryptoThings and PSSomeShellThings (sibling module folders or PSModulePath)
+foreach ($aDependency in @(@('PSSomeCryptoThings', 'Get-CryptoHash'), @('PSSomeShellThings', 'New-ShellState'))) {
+    if (-not (Get-Command $aDependency[1] -ErrorAction SilentlyContinue)) {
+        $sDependency = Join-Path (Split-Path $PSScriptRoot) "$($aDependency[0])\$($aDependency[0]).psd1"
+        if (Test-Path $sDependency) { Import-Module $sDependency -Global -ErrorAction Stop }
+        else { Import-Module $aDependency[0] -Global -ErrorAction Stop }
+    }
 }
 
 # Load all .ps1 functions from the module directory and subdirectories
@@ -13,6 +15,13 @@ foreach ($Script in (Get-ChildItem -Path $PSScriptRoot -Filter '*.ps1' -File -Re
         Write-Error "Failed to load $($Script.FullName): $_"
     }
 }
+
+# Former names of the shell cmdlets, now in PSSomeShellThings
+Set-Alias -Name Invoke-SshShellCommand -Value Invoke-ShellCommand
+Set-Alias -Name Send-SshShell -Value Send-ShellText
+Set-Alias -Name Read-SshShell -Value Read-ShellText
+Set-Alias -Name Wait-SshShell -Value Wait-ShellPattern
+Set-Alias -Name Close-SshShell -Value Close-Shell
 
 # Module-wide state: algorithm tables, Diffie-Hellman groups, window and packet sizes
 Initialize-SshModuleState

@@ -8,12 +8,16 @@
         pager prompts ("--More--"...) are answered automatically, so long command outputs come in
         one piece. With -Prompt, waits for the first prompt before returning.
 
+        The shell is used with the cmdlets of PSSomeShellThings: Invoke-ShellCommand, Send-ShellText,
+        Read-ShellText, Wait-ShellPattern, Close-Shell (also available under their former names
+        Invoke-SshShellCommand, Send-SshShell, Read-SshShell, Wait-SshShell, Close-SshShell).
+
     .PARAMETER Session
         SSH session (New-SshSession).
 
     .PARAMETER Prompt
         Regular expression of the prompt, anchored at the end (e.g. '[\w\-\.\(\)]+[>#]\s*$'). Used by
-        Invoke-SshShellCommand.
+        Invoke-ShellCommand.
 
     .PARAMETER TerminalType
         Terminal type (vt100).
@@ -37,10 +41,12 @@
         Text sent to a pager prompt (a space).
 
     .OUTPUTS
-        PSCustomObject (PSSomeSshThings.Shell); InitialOutput holds what was shown before the prompt.
+        PSCustomObject (PSSomeSshThings.Shell, PSSomeShellThings.Shell); InitialOutput holds what was
+        shown before the prompt.
 
     .EXAMPLE
         $sh = New-SshShell $s -Prompt '[\w\-\.\(\)]+[>#]\s*$'
+        Invoke-ShellCommand $sh "show version"
 
     .NOTES
         Author  : Loïc Ade
@@ -76,27 +82,19 @@
         Close-SshChannel $Session $oChannel 2000
         throw
     }
-    $oShell = [pscustomobject]@{
-        PSTypeName    = "PSSomeSshThings.Shell"
-        Session       = $Session
-        Channel       = $oChannel
-        Prompt        = $Prompt
-        NewLine       = $NewLine
-        PagerPattern  = $PagerPattern
-        PagerResponse = $PagerResponse
-        Encoding      = $Session.Encoding
-        Decoder       = $Session.Encoding.GetDecoder()
-        Buffer        = New-Object System.Text.StringBuilder
-        EscapeCarry   = ""
-        PendingReturn = $false
-        InitialOutput = ""
+    $hState = @{
+        Transport = (New-SshShellTransport -Session $Session -Channel $oChannel); Prompt = $Prompt; NewLine = $NewLine
+        PagerPattern = $PagerPattern; PagerResponse = $PagerResponse; Encoding = $Session.Encoding; TypeName = "PSSomeSshThings.Shell"
     }
+    $oShell = New-ShellState @hState
+    $oShell | Add-Member -NotePropertyName Session -NotePropertyValue $Session
+    $oShell | Add-Member -NotePropertyName Channel -NotePropertyValue $oChannel
     if ($Prompt) {
-        $oResult = Wait-SshShell -Shell $oShell -Pattern @($Prompt) -TimeoutSec $TimeoutSec -NoThrow
+        $oResult = Wait-ShellPattern -Shell $oShell -Pattern @($Prompt) -TimeoutSec $TimeoutSec -NoThrow
         if ($oResult.TimedOut) { Write-Warning "No prompt matching '$Prompt' within $TimeoutSec s; received: $($oResult.Output | Select-Object -Last 1)" }
         $oShell.InitialOutput = $oResult.Output
     } else {
-        $oShell.InitialOutput = Read-SshShell -Shell $oShell -TimeoutSec ([Math]::Min($TimeoutSec, 5)) -IdleMs 800
+        $oShell.InitialOutput = Read-ShellText -Shell $oShell -TimeoutSec ([Math]::Min($TimeoutSec, 5)) -IdleMs 800
     }
     return $oShell
 }

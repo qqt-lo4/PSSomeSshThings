@@ -5,7 +5,7 @@
     RootModule        = 'PSSomeSshThings.psm1'
 
     # Version number of this module
-    ModuleVersion     = '1.1.0'
+    ModuleVersion     = '1.2.0'
 
     # ID used to uniquely identify this module
     GUID              = 'e679127b-a790-43a7-ab19-1c6fd2a8b676'
@@ -32,7 +32,7 @@
     VariablesToExport  = @()
 
     # Aliases to export from this module
-    AliasesToExport    = @()
+    AliasesToExport    = @('Invoke-SshShellCommand', 'Send-SshShell', 'Read-SshShell', 'Wait-SshShell', 'Close-SshShell')
 
     # Private data to pass to the module specified in RootModule
     PrivateData       = @{

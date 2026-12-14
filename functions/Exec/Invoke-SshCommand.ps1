@@ -8,7 +8,7 @@
         it is sent then closed. The exit status is returned as is (a non-zero status is not an error).
 
         Many network devices accept only one exec channel per session, or none: use New-SshShell
-        and Invoke-SshShellCommand with them.
+        and Invoke-ShellCommand with them.
 
     .PARAMETER Session
         SSH session (New-SshSession).
