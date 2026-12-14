@@ -148,9 +148,9 @@ The packet path uses .NET calls directly (no helper function per packet); AES-CT
 | Function | Description |
 |---|---|
 | `New-SshShell` | Opens an interactive shell with a pseudo-terminal, the way network equipment expects it |
-| `Enter-SshSession` | Opens an interactive terminal on the server in the current console (Ctrl+] to leave) |
+| `Enter-SshSession` | Opens an interactive terminal on the server in the current console (Ctrl+] to leave), through `Enter-Shell` |
 
-The shell returned by `New-SshShell` is driven with the cmdlets of [PSSomeShellThings](../PSSomeShellThings), the same ones as a Telnet session of [PSSomeTelnetThings](../PSSomeTelnetThings): `Invoke-ShellCommand`, `Send-ShellText`, `Read-ShellText`, `Wait-ShellPattern`, `Close-Shell`. Pagers (`--More--`, `Press any key to continue`...) are answered automatically, and the escape sequences of the terminal are removed from the output (including the cursor moves of Windows ConPTY).
+The shell returned by `New-SshShell` is driven with the cmdlets of [PSSomeShellThings](../PSSomeShellThings), the same ones as a Telnet session of [PSSomeTelnetThings](../PSSomeTelnetThings): `Invoke-ShellCommand`, `Send-ShellText`, `Read-ShellText`, `Wait-ShellPattern`, `Close-Shell`, and `Enter-Shell` to take the hand interactively in the middle of a script (Ctrl+] gives it back, the shell stays open). Pagers (`--More--`, `Press any key to continue`...) are answered automatically, and the escape sequences of the terminal are removed from the output (including the cursor moves of Windows ConPTY).
 
 The former names `Invoke-SshShellCommand`, `Send-SshShell`, `Read-SshShell`, `Wait-SshShell` and `Close-SshShell` remain as aliases.
 
@@ -219,6 +219,20 @@ The protocol layers are split into small internal functions (exported, but not m
 - SSH-1 (`-AllowSsh1`) does not protect the connection against an active attacker: use it only on an isolated management network.
 - Keep `-HostKeyPolicy AcceptNew` or `Strict` (or pinned fingerprints): `None` makes the connection open to interception.
 - Passwords and passphrases are taken as `SecureString` / `PSCredential`; they are converted to plain text only when the authentication message or the key derivation is built (.NET does not let PowerShell wipe that copy from memory).
+
+## Tests
+
+The `tests` folder holds the test campaigns (run them with Windows PowerShell 5.1 and PowerShell 7):
+
+| Script | Content | Prerequisites |
+|---|---|---|
+| `New-SshTestKeys.ps1` | Generates the test user keys in `tests\keys` (ed25519, ecdsa, rsa; OpenSSH, PEM, PKCS#8; with and without passphrase) | Windows OpenSSH client (`ssh-keygen`) |
+| `Install-SshTestServer.ps1` / `Uninstall-SshTestServer.ps1` | Local OpenSSH servers: port 22, and port 2222 with old algorithms only; local test account `pssshtest` with a random password; the test keys authorized | Administrator; keys generated first |
+| `Test-SshLocal.ps1` | Host keys, authentication (password, every key), every algorithm, legacy algorithms, exec, shell, SCP, SFTP (`-Only` to run some groups) | Test servers started |
+| `Test-Ssh1.ps1` | SSH-1 against `Start-Ssh1TestServer.ps1` (started and stopped by the script); PuTTY fingerprint compared with `plink.exe` when installed | None |
+| `Test-SshPublicServer.ps1` | Every algorithm against a public server (github.com), without credentials | Internet access, port 22 |
+
+The keys, the password of the test account and the work files stay on the computer (`tests\.gitignore`). The Windows OpenSSH server does not send keyboard-interactive prompts, so the "Keyboard-interactive (handler)" test fails against it.
 
 ## License
 

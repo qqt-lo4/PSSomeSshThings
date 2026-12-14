@@ -1,0 +1,4 @@
+# Generated locally by the tests: never commit them
+keys/
+work/
+pssshtest.password.txt

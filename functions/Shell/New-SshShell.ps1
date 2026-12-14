@@ -83,7 +83,7 @@
         throw
     }
     $hState = @{
-        Transport = (New-SshShellTransport -Session $Session -Channel $oChannel); Prompt = $Prompt; NewLine = $NewLine
+        Transport = (New-SshShellTransport -Session $Session -Channel $oChannel -Columns $Columns -Rows $Rows); Prompt = $Prompt; NewLine = $NewLine
         PagerPattern = $PagerPattern; PagerResponse = $PagerResponse; Encoding = $Session.Encoding; TypeName = "PSSomeSshThings.Shell"
     }
     $oShell = New-ShellState @hState

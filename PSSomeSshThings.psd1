@@ -5,7 +5,7 @@
     RootModule        = 'PSSomeSshThings.psm1'
 
     # Version number of this module
-    ModuleVersion     = '1.2.0'
+    ModuleVersion     = '1.3.0'
 
     # ID used to uniquely identify this module
     GUID              = 'e679127b-a790-43a7-ab19-1c6fd2a8b676'

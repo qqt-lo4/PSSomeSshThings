@@ -6,13 +6,20 @@
     .DESCRIPTION
         Receive pumps the SSH messages until channel data arrives (or WaitMs expires) and returns the
         data and extended data (stderr) together, as a terminal shows them. Send writes channel data,
-        Close sends EOF and closes the channel; the SSH session stays open.
+        Resize sends a window-change request, Close sends EOF and closes the channel; the SSH session
+        stays open.
 
     .PARAMETER Session
         SSH session.
 
     .PARAMETER Channel
         Session channel with a shell running.
+
+    .PARAMETER Columns
+        Terminal width given in the pseudo-terminal request.
+
+    .PARAMETER Rows
+        Terminal height given in the pseudo-terminal request.
 
     .OUTPUTS
         PSCustomObject (transport for New-ShellState).
@@ -21,12 +28,21 @@
         Author  : Loïc Ade
         Version : 1.0.0
     #>
-    Param($Session, $Channel)
+    Param($Session, $Channel, [int]$Columns, [int]$Rows)
     return [pscustomobject]@{
         Name         = "SSH"
         ComputerName = $Session.ComputerName
         Session      = $Session
         Channel      = $Channel
+        Columns      = $Columns
+        Rows         = $Rows
+        Resize       = {
+            Param($Transport, [int]$Columns, [int]$Rows)
+            $oSize = New-SshWriter
+            Write-SshUInt32 $oSize $Columns; Write-SshUInt32 $oSize $Rows; Write-SshUInt32 $oSize 0; Write-SshUInt32 $oSize 0
+            Send-SshChannelRequest $Transport.Session $Transport.Channel "window-change" $oSize.ToArray() $false
+            $Transport.Columns = $Columns; $Transport.Rows = $Rows
+        }
         Receive      = {
             Param($Transport, [int]$WaitMs)
             $oShellChannel = $Transport.Channel
