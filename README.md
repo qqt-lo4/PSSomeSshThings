@@ -1,6 +1,6 @@
 # PSSomeSshThings
 
-SSH-2 client written in PowerShell, without any third-party DLL or external `ssh.exe`: run commands, drive interactive shells of network equipment (expect-like), open a terminal in the console, copy files with SCP and SFTP, authenticate with keys, passwords or keyboard-interactive prompts, and check host keys against `known_hosts`.
+SSH-2 client written in PowerShell (and SSH-1 for old equipment, with `-AllowSsh1`), without any third-party DLL or external `ssh.exe`: run commands, drive interactive shells of network equipment (expect-like), open a terminal in the console, copy files with SCP and SFTP, authenticate with keys, passwords or keyboard-interactive prompts, and check host keys against `known_hosts`.
 
 ## Requirements
 
@@ -78,6 +78,27 @@ Remove-SshSession $s
 - Legacy algorithms stay off unless asked for; when a server only offers them, the error message says so.
 - Not supported: chacha20-poly1305, AES-GCM, post-quantum key exchanges (mlkem768x25519, sntrup761), SSH certificates, agent and port forwarding.
 
+## SSH-1 (old equipment)
+
+Some old switches speak only SSH-1 (version `SSH-1.5` or `SSH-1.3`). The protocol is broken (weak key exchange, CRC-32 instead of a MAC, no re-keying), so these servers are refused unless `-AllowSsh1` is given, and a warning is shown at each connection. Enable SSH-2 on the equipment whenever possible (e.g. Cisco IOS: `crypto key generate rsa modulus 2048` then `ip ssh version 2`). A server that offers both versions (`SSH-1.99`) is always used in SSH-2.
+
+```powershell
+$s = New-SshSession old-switch -Credential $cred -AllowSsh1
+$sh = New-SshShell $s -Prompt '[\w\-\.\(\)]+[>#]\s*$'
+Invoke-SshShellCommand $sh "show running-config"
+Remove-SshSession $s
+```
+
+| | SSH-1 support |
+|---|---|
+| Cipher | 3des (the SSH-1 variant: three DES-CBC passes) |
+| Authentication | Password only |
+| Host key | Checked like an SSH-2 `ssh-rsa` key (same known_hosts entry and `SHA256:` / `MD5:` fingerprints as the RSA key of the equipment in SSH-2); `Get-SshHostKey -AllowSsh1` reads it |
+| Session | One command, shell or SCP transfer per connection (an SSH-1 rule): open a new session for the next one |
+| Not available | SFTP (SSH-2 only), key and keyboard-interactive authentication, Blowfish / DES / IDEA ciphers, compression, forwarding |
+
+PuTTY shows another MD5 fingerprint for SSH-1 keys (computed on the raw modulus and exponent), so it cannot be compared with the one shown by `Get-SshHostKey`.
+
 ## User keys
 
 | Format | Key types | Encryption |
@@ -107,7 +128,7 @@ The packet path uses .NET calls directly (no helper function per packet); AES-CT
 
 | Function | Description |
 |---|---|
-| `New-SshSession` | Opens an authenticated SSH-2 session to a server or network equipment |
+| `New-SshSession` | Opens an authenticated SSH-2 session (or SSH-1 with `-AllowSsh1`) to a server or network equipment |
 | `Remove-SshSession` | Closes an SSH session |
 | `Get-SshHostKey` | Reads the host key of an SSH server without authenticating, to check or pin it |
 
@@ -187,11 +208,13 @@ The protocol layers are split into small internal functions (exported, but not m
 | `HostKey` (2) | Host key check, known_hosts pattern matching |
 | `Session` (4) | Options, session state, transport closing |
 | `Scp` (6), `Sftp` (25), `Shell` (3) | Protocol details of SCP, SFTP and terminal handling |
+| `Ssh1` (13) | SSH-1 protocol: packets with CRC-32, 3des, RSA session key exchange, password authentication, session messages |
 | `Module` (1) | `Initialize-SshModuleState`: client version and algorithm tables |
 
 ## Security notes
 
-- The implementation follows the RFCs and is tested against OpenSSH (Windows server, legacy configuration) and public servers, but it has not been audited.
+- The implementation follows the RFCs and is tested against OpenSSH (Windows server, legacy configuration) and public servers, but it has not been audited. The SSH-1 part is tested against a test server that PuTTY (`plink -1`) also validates.
+- SSH-1 (`-AllowSsh1`) does not protect the connection against an active attacker: use it only on an isolated management network.
 - Keep `-HostKeyPolicy AcceptNew` or `Strict` (or pinned fingerprints): `None` makes the connection open to interception.
 - Passwords and passphrases are taken as `SecureString` / `PSCredential`; they are converted to plain text only when the authentication message or the key derivation is built (.NET does not let PowerShell wipe that copy from memory).
 

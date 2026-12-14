@@ -23,6 +23,9 @@
     .PARAMETER TimeoutSec
         Timeout.
 
+    .PARAMETER AllowSsh1
+        Also read the key of a server that speaks only SSH-1 (shown as an ssh-rsa key).
+
     .OUTPUTS
         PSCustomObject: ComputerName, Port, KeyType, Bits, Fingerprint, FingerprintMD5, PublicKey,
         ServerVersion, Algorithms.
@@ -43,9 +46,10 @@
         [string[]]$HostKeyAlgorithms,
         [switch]$AllowLegacyAlgorithms,
         [ValidateRange(1, 3600)]
-        [int]$TimeoutSec = 15
+        [int]$TimeoutSec = 15,
+        [switch]$AllowSsh1
     )
-    $oOptions = New-SshOptions -AllowLegacyAlgorithms ([bool]$AllowLegacyAlgorithms) -HostKeyAlgorithms $HostKeyAlgorithms -HostKeyPolicy "None" -ConnectTimeoutSec $TimeoutSec -TimeoutSec $TimeoutSec
+    $oOptions = New-SshOptions -AllowLegacyAlgorithms ([bool]$AllowLegacyAlgorithms) -HostKeyAlgorithms $HostKeyAlgorithms -HostKeyPolicy "None" -ConnectTimeoutSec $TimeoutSec -TimeoutSec $TimeoutSec -AllowSsh1 ([bool]$AllowSsh1)
     $oSession = New-SshSessionState -ComputerName $ComputerName -Port $Port -Options $oOptions
     $oSession.Options.HostKeyReadOnly = $true
     try {

@@ -14,6 +14,13 @@
         sha1, group-exchange-sha1, group1-sha1, ssh-rsa, aes-cbc, 3des-cbc, hmac-sha1.
         Strict key exchange (Terrapin, CVE-2023-48795) is used when the server supports it.
 
+        A server that speaks only SSH-1 (version SSH-1.5 or SSH-1.3) is refused unless -AllowSsh1 is
+        given. SSH-1 is broken: use it only for equipment that cannot be upgraded, on an isolated
+        management network. An SSH-1 session supports password authentication only, 3des encryption,
+        and runs a single command or shell (or one SCP transfer): open a new session for the next
+        one. SFTP does not exist in SSH-1. A server that offers both versions (SSH-1.99) is always
+        used in SSH-2.
+
         Host key policy: AcceptNew (default) records an unknown key in known_hosts and refuses a key
         that changed; Strict refuses an unknown key; None checks nothing. -HostKeyFingerprint pins
         the accepted fingerprints ("SHA256:..." or "MD5:aa:bb:..."), known_hosts is then not used.
@@ -76,6 +83,9 @@
     .PARAMETER Encoding
         Text encoding of commands and output (UTF-8).
 
+    .PARAMETER AllowSsh1
+        Accept a server that speaks only the obsolete SSH-1 protocol (password authentication only).
+
     .OUTPUTS
         PSCustomObject (PSSomeSshThings.Session).
 
@@ -84,6 +94,10 @@
 
     .EXAMPLE
         $s = New-SshSession srv01 -UserName deploy -KeyFile "$HOME\.ssh\id_ed25519" -HostKeyPolicy Strict
+
+    .EXAMPLE
+        $s = New-SshSession old-switch -Credential $cred -AllowSsh1
+        $sh = New-SshShell $s -Prompt '[\w\-\.\(\)]+[>#]\s*$'
 
     .NOTES
         Author  : Loïc Ade
@@ -114,7 +128,8 @@
         [string[]]$MacAlgorithms,
         [string[]]$HostKeyAlgorithms,
         [scriptblock]$KeyboardInteractiveHandler,
-        [System.Text.Encoding]$Encoding
+        [System.Text.Encoding]$Encoding,
+        [switch]$AllowSsh1
     )
     $sUser = if ($UserName) { $UserName } elseif ($Credential) { $Credential.UserName } else { $null }
     if (-not $sUser) { throw "A user name is needed: -UserName or -Credential." }
@@ -130,13 +145,17 @@
         AllowLegacyAlgorithms = [bool]$AllowLegacyAlgorithms; KexAlgorithms = $KexAlgorithms; Ciphers = $Ciphers
         MacAlgorithms = $MacAlgorithms; HostKeyAlgorithms = $HostKeyAlgorithms; HostKeyPolicy = $HostKeyPolicy
         HostKeyFingerprint = $HostKeyFingerprint; KnownHostsPath = $KnownHostsPath
-        ConnectTimeoutSec = $ConnectTimeoutSec; TimeoutSec = $TimeoutSec; Encoding = $Encoding
+        ConnectTimeoutSec = $ConnectTimeoutSec; TimeoutSec = $TimeoutSec; Encoding = $Encoding; AllowSsh1 = [bool]$AllowSsh1
     }
     $oSession = New-SshSessionState -ComputerName $ComputerName -Port $Port -Options (New-SshOptions @hOptions)
     $oSession.UserName = $sUser
     try {
         Connect-SshTransport $oSession
-        Invoke-SshUserAuthentication -Session $oSession -UserName $sUser -Password $ssPassword -Key $oKey -KeyboardInteractiveHandler $KeyboardInteractiveHandler
+        if ($oSession.ProtocolVersion -eq 1) {
+            Invoke-Ssh1Authentication -Session $oSession -UserName $sUser -Password $ssPassword
+        } else {
+            Invoke-SshUserAuthentication -Session $oSession -UserName $sUser -Password $ssPassword -Key $oKey -KeyboardInteractiveHandler $KeyboardInteractiveHandler
+        }
     } catch {
         Close-SshTransport $oSession
         throw

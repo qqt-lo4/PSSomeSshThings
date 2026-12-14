@@ -29,6 +29,7 @@
         Version : 1.0.0
     #>
     Param($Session, $Channel, [string]$Type, [byte[]]$Data, [bool]$WantReply, [int]$TimeoutMs = 30000)
+    if ($Session.ProtocolVersion -eq 1) { return (Send-Ssh1SessionRequest $Session $Channel $Type $Data $WantReply $TimeoutMs) }
     $oWriter = New-SshWriter 98
     Write-SshUInt32 $oWriter $Channel.RemoteId
     Write-SshString $oWriter $Type

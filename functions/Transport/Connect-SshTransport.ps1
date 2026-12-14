@@ -33,9 +33,8 @@
     $Session.Stream = $oTcp.GetStream()
     $Session.Connected = $true
 
-    # Version exchange (RFC 4253 section 4.2): the server may send other lines before its version
-    $aVersion = [System.Text.Encoding]::ASCII.GetBytes($script:SshClientVersion + "`r`n")
-    $Session.Stream.Write($aVersion, 0, $aVersion.Length)
+    # Version exchange (RFC 4253 section 4.2): the server may send other lines before its version.
+    # The client answers once it knows the version of the server, as an SSH-1 server expects.
     $sServerVersion = $null
     for ($iLine = 0; $iLine -lt 50 -and -not $sServerVersion; $iLine++) {
         $oLine = New-Object System.Text.StringBuilder
@@ -49,9 +48,25 @@
         if ($sLine.StartsWith("SSH-")) { $sServerVersion = $sLine } else { Write-Verbose "Server line before version: $sLine" }
     }
     if (-not $sServerVersion) { throw "$($Session.ComputerName) did not send an SSH identification." }
-    if ($sServerVersion -notmatch '^SSH-(2\.0|1\.99)-') { throw "$($Session.ComputerName) speaks an unsupported SSH version: $sServerVersion" }
     $Session.ServerVersion = $sServerVersion
     Write-Verbose "Server version: $sServerVersion"
-
-    Invoke-SshKeyExchange -Session $Session
+    if ($sServerVersion -match '^SSH-(2\.0|1\.99)-') {
+        $aVersion = [System.Text.Encoding]::ASCII.GetBytes($script:SshClientVersion + "`r`n")
+        $Session.Stream.Write($aVersion, 0, $aVersion.Length)
+        Invoke-SshKeyExchange -Session $Session
+    } elseif ($sServerVersion -match '^SSH-1\.(\d+)-') {
+        if (-not $oOptions.AllowSsh1) {
+            throw ("$($Session.ComputerName) speaks only SSH-1 ($sServerVersion), an obsolete and broken protocol. " +
+                   "Enable SSH-2 on the equipment if possible (e.g. Cisco IOS: 'ip ssh version 2'), or use -AllowSsh1 to connect anyway.")
+        }
+        if ([int]$Matches[1] -lt 3) { throw "$($Session.ComputerName) speaks a too old SSH-1 version: $sServerVersion" }
+        $iMinor = if ([int]$Matches[1] -ge 5) { 5 } else { 3 }
+        $Session.ProtocolVersion = 1
+        Write-Warning "SSH-1 connection to $($Session.ComputerName): this protocol is broken (weak key exchange, no real integrity check). Use it only on an isolated management network."
+        $aVersion = [System.Text.Encoding]::ASCII.GetBytes("SSH-1.$iMinor-$($script:Ssh1ClientSoftware)`n")
+        $Session.Stream.Write($aVersion, 0, $aVersion.Length)
+        Invoke-Ssh1KeyExchange -Session $Session
+    } else {
+        throw "$($Session.ComputerName) speaks an unsupported SSH version: $sServerVersion"
+    }
 }

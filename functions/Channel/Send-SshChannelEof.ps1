@@ -15,6 +15,12 @@
     #>
     Param($Session, $Channel)
     if ($Channel.EofSent -or $Channel.Closed) { return }
+    if ($Session.ProtocolVersion -eq 1) {
+        # SSH_CMSG_EOF
+        Send-Ssh1Packet $Session ([byte[]]@(19))
+        $Channel.EofSent = $true
+        return
+    }
     $oWriter = New-SshWriter 96
     Write-SshUInt32 $oWriter $Channel.RemoteId
     Send-SshPacket $Session $oWriter.ToArray()

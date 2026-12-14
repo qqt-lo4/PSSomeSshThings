@@ -5,7 +5,7 @@
 
     .DESCRIPTION
         The condition is evaluated before each wait. Re-keying is started by the client after 1 GiB
-        of traffic.
+        of traffic (SSH-2 only: SSH-1 has no re-keying).
 
     .PARAMETER Session
         SSH session.
@@ -25,10 +25,11 @@
     #>
     Param($Session, [int]$TimeoutMs, [scriptblock]$Until)
     $oWatch = [System.Diagnostics.Stopwatch]::StartNew()
+    $bSsh1 = $Session.ProtocolVersion -eq 1
     while ($true) {
         if ($null -ne $Until -and (& $Until)) { return $true }
         if (-not $Session.Connected) { if ($null -ne $Until) { return [bool](& $Until) } else { return $false } }
-        if ($Session.BytesSinceKex -gt 1073741824 -and -not $Session.InKex) { Invoke-SshKeyExchange -Session $Session }
+        if ($Session.BytesSinceKex -gt 1073741824 -and -not $Session.InKex -and -not $bSsh1) { Invoke-SshKeyExchange -Session $Session }
         if ($Session.PendingMessages.Count -gt 0) {
             Invoke-SshDispatch $Session (Receive-SshMessage $Session)
             continue
@@ -43,7 +44,8 @@
                 Close-SshTransport $Session
                 continue
             }
-            Invoke-SshDispatch $Session (Receive-SshMessage $Session)
+            if ($bSsh1) { Invoke-Ssh1Dispatch $Session (Receive-Ssh1Message $Session) }
+            else { Invoke-SshDispatch $Session (Receive-SshMessage $Session) }
         } elseif ($null -eq $Until) {
             return $false
         }

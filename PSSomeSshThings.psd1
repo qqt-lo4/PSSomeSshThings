@@ -5,7 +5,7 @@
     RootModule        = 'PSSomeSshThings.psm1'
 
     # Version number of this module
-    ModuleVersion     = '1.0.0'
+    ModuleVersion     = '1.1.0'
 
     # ID used to uniquely identify this module
     GUID              = 'e679127b-a790-43a7-ab19-1c6fd2a8b676'
@@ -14,7 +14,7 @@
     Author            = 'Loïc Ade'
 
     # Description of the functionality provided by this module
-    Description       = 'SSH-2 client in PowerShell without third-party DLL: commands, interactive shell, SCP, SFTP, public key / password / keyboard-interactive authentication, known_hosts.'
+    Description       = 'SSH-2 client in PowerShell without third-party DLL: commands, interactive shell, SCP, SFTP, public key / password / keyboard-interactive authentication, known_hosts; SSH-1 for old equipment (-AllowSsh1).'
 
     # Minimum version of PowerShell required by this module
     PowerShellVersion = '5.1'

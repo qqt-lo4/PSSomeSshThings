@@ -16,7 +16,12 @@
     Param($Session, [string]$Direction)
     $oCipher = $Session."${Direction}Cipher"
     if ($null -ne $oCipher) {
-        try { $oCipher.Transform.Dispose(); $oCipher.Provider.Dispose() } catch {}
+        if ($null -ne $oCipher.PSObject.Properties["Transforms"]) {
+            # SSH-1 3des: three DES passes
+            foreach ($oItem in @($oCipher.Transforms) + @($oCipher.Providers)) { try { $oItem.Dispose() } catch {} }
+        } else {
+            try { $oCipher.Transform.Dispose(); $oCipher.Provider.Dispose() } catch {}
+        }
     }
     $oMac = $Session."${Direction}Mac"
     if ($null -ne $oMac) { try { $oMac.Hmac.Dispose() } catch {} }

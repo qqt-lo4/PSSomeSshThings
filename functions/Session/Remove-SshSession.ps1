@@ -22,10 +22,15 @@
         if ($Session.Connected) {
             try {
                 $oWriter = New-SshWriter 1
-                Write-SshUInt32 $oWriter 11
-                Write-SshString $oWriter "Closed by the client"
-                Write-SshString $oWriter ""
-                Send-SshPacket $Session $oWriter.ToArray()
+                if ($Session.ProtocolVersion -eq 1) {
+                    Write-SshString $oWriter "Closed by the client"
+                    Send-Ssh1Packet $Session $oWriter.ToArray()
+                } else {
+                    Write-SshUInt32 $oWriter 11
+                    Write-SshString $oWriter "Closed by the client"
+                    Write-SshString $oWriter ""
+                    Send-SshPacket $Session $oWriter.ToArray()
+                }
             } catch { Write-Verbose "Disconnect message not sent: $_" }
         }
         Close-SshTransport $Session

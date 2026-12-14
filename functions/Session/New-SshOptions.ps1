@@ -6,7 +6,8 @@
     .DESCRIPTION
         Without explicit lists, the modern algorithms are offered; -AllowLegacyAlgorithms adds the old
         ones (SHA-1 key exchanges, ssh-rsa, CBC ciphers, HMAC-SHA1) after them. Explicit lists replace
-        the defaults and are checked against what the module implements.
+        the defaults and are checked against what the module implements. AllowSsh1 accepts servers
+        that speak only the obsolete SSH-1 protocol.
 
     .OUTPUTS
         PSCustomObject
@@ -26,7 +27,8 @@
         [string]$KnownHostsPath,
         [int]$ConnectTimeoutSec = 15,
         [int]$TimeoutSec = 30,
-        [System.Text.Encoding]$Encoding
+        [System.Text.Encoding]$Encoding,
+        [bool]$AllowSsh1
     )
     $hTables = @(
         @{ Name = "KexAlgorithms"; Table = $script:SshKexAlgorithms; Given = $KexAlgorithms; Kind = "key exchange" }
@@ -49,6 +51,7 @@
     }
     if ($null -eq $Encoding) { $Encoding = New-Object System.Text.UTF8Encoding $false }
     $hResult.AllowLegacyAlgorithms = $AllowLegacyAlgorithms
+    $hResult.AllowSsh1 = $AllowSsh1
     $hResult.GexMinimumBits = if ($AllowLegacyAlgorithms) { 1024 } else { 2048 }
     $hResult.HostKeyPolicy = $HostKeyPolicy
     $hResult.HostKeyReadOnly = $false

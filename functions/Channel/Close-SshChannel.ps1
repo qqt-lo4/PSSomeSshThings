@@ -18,7 +18,8 @@
     #>
     Param($Session, $Channel, [int]$TimeoutMs = 5000)
     if (-not $Session.Connected) { return }
-    if (-not $Channel.CloseSent -and $Channel.RemoteId -ge 0) {
+    # SSH-1 has no channel close: the session ends with the exit status of the command or shell
+    if (-not $Channel.CloseSent -and $Channel.RemoteId -ge 0 -and $Session.ProtocolVersion -ne 1) {
         $oWriter = New-SshWriter 97
         Write-SshUInt32 $oWriter $Channel.RemoteId
         Send-SshPacket $Session $oWriter.ToArray()

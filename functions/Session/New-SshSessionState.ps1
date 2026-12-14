@@ -26,6 +26,8 @@
         Port = $Port
         UserName = $null
         ServerVersion = $null
+        ProtocolVersion = 2
+        Ssh1 = @{ ServerAuthentications = @(); SessionUsed = $false }
         HostKey = $null
         Algorithms = $null
         Connected = $false
