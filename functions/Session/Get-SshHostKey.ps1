@@ -27,7 +27,8 @@
         Also read the key of a server that speaks only SSH-1 (shown as an ssh-rsa key).
 
     .OUTPUTS
-        PSCustomObject: ComputerName, Port, KeyType, Bits, Fingerprint, FingerprintMD5, PublicKey,
+        PSCustomObject: ComputerName, Port, KeyType, Bits, Fingerprint, FingerprintMD5,
+        FingerprintSsh1 (SSH-1 server: MD5 fingerprint as PuTTY shows it; $null in SSH-2), PublicKey,
         ServerVersion, Algorithms.
 
     .EXAMPLE
@@ -66,6 +67,7 @@
             Bits           = $oKey.Bits
             Fingerprint    = $oKey.Fingerprint
             FingerprintMD5 = $oKey.FingerprintMD5
+            FingerprintSsh1 = if ($oKey.PSObject.Properties["FingerprintSsh1"]) { $oKey.FingerprintSsh1 } else { $null }
             PublicKey      = "$($oKey.KeyType) $([Convert]::ToBase64String($oKey.Blob))"
             ServerVersion  = $oSession.ServerVersion
             Algorithms     = $oSession.Algorithms

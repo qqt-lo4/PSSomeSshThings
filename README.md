@@ -97,7 +97,12 @@ Remove-SshSession $s
 | Session | One command, shell or SCP transfer per connection (an SSH-1 rule): open a new session for the next one |
 | Not available | SFTP (SSH-2 only), key and keyboard-interactive authentication, Blowfish / DES / IDEA ciphers, compression, forwarding |
 
-PuTTY shows another MD5 fingerprint for SSH-1 keys (computed on the raw modulus and exponent), so it cannot be compared with the one shown by `Get-SshHostKey`.
+PuTTY shows another MD5 fingerprint for SSH-1 keys, computed on the raw modulus and exponent (e.g. `1024 bb:ef:c1:...`). `Get-SshHostKey -AllowSsh1` returns it in `FingerprintSsh1` (`$null` for an SSH-2 server), the connection messages show it, and `-HostKeyFingerprint` accepts it as PuTTY writes it (`1024 bb:ef:...`, `bb:ef:...` or `MD5:bb:ef:...`):
+
+```powershell
+Get-SshHostKey old-switch -AllowSsh1 | Select-Object Fingerprint, FingerprintSsh1
+$s = New-SshSession old-switch -Credential $cred -AllowSsh1 -HostKeyFingerprint "1024 bb:ef:c1:2b:a6:c3:16:fa:e6:b7:d7:01:61:bc:a6:28"
+```
 
 ## User keys
 

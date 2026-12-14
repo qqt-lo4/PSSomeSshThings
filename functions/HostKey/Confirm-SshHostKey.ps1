@@ -4,7 +4,8 @@
         Checks the server host key against the pinned fingerprints or the known_hosts file (internal).
 
     .DESCRIPTION
-        - Pinned fingerprints (-HostKeyFingerprint): the key must match one of them.
+        - Pinned fingerprints (-HostKeyFingerprint): the key must match one of them. For an SSH-1
+          host key, the MD5 fingerprint shown by PuTTY ("1024 aa:bb:..." or "aa:bb:...") is accepted too.
         - Policy None: no check (a warning shows the fingerprint).
         - A recorded key of the same type that differs: refused, whatever the policy (the key may
           have been replaced by an attacker). A revoked key is refused too.
@@ -24,14 +25,18 @@
     $oOptions = $Session.Options
     $sName = $Session.ComputerName
     $sKeyText = "$($HostKey.KeyType) $($HostKey.Fingerprint)"
+    $sSsh1 = if ($HostKey.PSObject.Properties["FingerprintSsh1"]) { $HostKey.FingerprintSsh1 -replace '^MD5:', '' } else { $null }
+    if ($sSsh1) { $sKeyText += ", PuTTY SSH-1 fingerprint $sSsh1" }
     if ($oOptions.HostKeyReadOnly) { return }
 
     if ($oOptions.HostKeyFingerprint) {
         foreach ($sPin in $oOptions.HostKeyFingerprint) {
             $sNormalized = $sPin.Trim()
+            # MD5 pins: "MD5:aa:bb:...", "aa:bb:...", or as PuTTY shows it "1024 aa:bb:..."
+            $sMd5Pin = ($sNormalized -replace '^\d+\s+', '' -replace '^MD5:', '').ToLowerInvariant()
             if ($sNormalized -eq $HostKey.Fingerprint -or $sNormalized.TrimEnd("=") -eq $HostKey.Fingerprint -or
                 ("SHA256:" + $sNormalized.TrimEnd("=")) -eq $HostKey.Fingerprint -or
-                ($sNormalized -replace '^MD5:', '').ToLowerInvariant() -eq ($HostKey.FingerprintMD5 -replace '^MD5:', '')) {
+                $sMd5Pin -eq ($HostKey.FingerprintMD5 -replace '^MD5:', '') -or ($sSsh1 -and $sMd5Pin -eq $sSsh1)) {
                 Write-Verbose "Host key of $sName matches the pinned fingerprint."
                 return
             }

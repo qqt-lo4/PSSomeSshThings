@@ -6,7 +6,8 @@
     .DESCRIPTION
         The server sends its host key and a temporary server key (RSA). The host key is checked like
         an SSH-2 "ssh-rsa" key (same known_hosts entry and fingerprints as the RSA key of the
-        equipment in SSH-2). The client chooses a random session key, sends it encrypted with both
+        equipment in SSH-2); the key also gets FingerprintSsh1, the MD5 fingerprint PuTTY shows for
+        SSH-1 keys (computed on the modulus and the exponent), which can be pinned too. The client chooses a random session key, sends it encrypted with both
         keys, and both sides switch to 3DES. SSH-1 has no host key signature: the server proves it
         holds the host key by decrypting the session key, which the encrypted SUCCESS reply shows.
 
@@ -43,6 +44,9 @@
     Write-SshMpint $oBlob $oHostRsa.E
     Write-SshMpint $oBlob $oHostRsa.N
     $oHostKey = ConvertFrom-SshPublicKeyBlob $oBlob.ToArray()
+    # Fingerprint shown by PuTTY and old OpenSSH for SSH-1 keys: MD5 of the modulus then the exponent
+    $aRaw = Join-CryptoBytes (ConvertFrom-CryptoBigInteger $oHostRsa.N) (ConvertFrom-CryptoBigInteger $oHostRsa.E)
+    $oHostKey | Add-Member -NotePropertyName FingerprintSsh1 -NotePropertyValue ("MD5:" + (ConvertTo-CryptoHex (Get-CryptoHash MD5 $aRaw) -Separator ":"))
     $Session.HostKey = $oHostKey
     $Session.Algorithms = [pscustomobject]@{
         Kex = "ssh1-rsa (server key $(Get-CryptoBitLength $oServerKey.N) bits)"; HostKey = "ssh-rsa (SSH-1)"
